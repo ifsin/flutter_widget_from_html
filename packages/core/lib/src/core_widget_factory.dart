@@ -884,6 +884,8 @@ class WidgetFactory extends WidgetFactoryResetter with AnchorWidgetFactory {
       case kTagRuby:
         tree.register(tagRuby);
 
+      case 'head':
+      case 'title':
       case 'style':
       case kTagScript:
         tree.register(
@@ -959,9 +961,25 @@ class WidgetFactory extends WidgetFactoryResetter with AnchorWidgetFactory {
         );
     }
 
+    if (localName == kTagTable) {
+      tree.register(
+        const BuildOp.v2(
+          debugLabel: 'table text-align reset',
+          defaultStyles: _cssTextAlignStart,
+          priority: Early.attributeAlign,
+        ),
+      );
+    }
+
     for (final attribute in attrs.entries) {
       switch (attribute.key) {
         case kAttributeAlign:
+          if (localName == kTagTable) {
+            if (attribute.value.trim().toLowerCase() == kCssTextAlignCenter) {
+              tree.register(_tableCenterOp);
+            }
+            continue;
+          }
           tree.register(
             const BuildOp.v2(
               debugLabel: kAttributeAlign,
@@ -969,6 +987,26 @@ class WidgetFactory extends WidgetFactoryResetter with AnchorWidgetFactory {
               priority: Early.attributeAlign,
             ),
           );
+        case 'bgcolor':
+          if (_legacyBoxTags.contains(localName)) {
+            tree.register(
+              const BuildOp.v2(
+                debugLabel: 'bgcolor',
+                defaultStyles: _cssBackgroundFromAttribute,
+                priority: Early.attributeAlign,
+              ),
+            );
+          }
+        case 'width':
+          if (localName == kTagTable || localName == 'td' || localName == 'th') {
+            tree.register(
+              const BuildOp.v2(
+                debugLabel: 'width attribute',
+                defaultStyles: _cssWidthFromAttribute,
+                priority: Early.attributeAlign,
+              ),
+            );
+          }
         case kAttributeDir:
           tree.register(
             const BuildOp.v2(
@@ -1174,6 +1212,33 @@ class WidgetFactory extends WidgetFactoryResetter with AnchorWidgetFactory {
 
   static StylesMap _cssDisplayTable(dom.Element _) =>
       {kCssDisplay: kCssDisplayTable};
+
+  static const _legacyBoxTags = {'table', 'tr', 'td', 'th', 'tbody', 'thead', 'tfoot', 'body'};
+
+  static StylesMap _cssBackgroundFromAttribute(dom.Element element) {
+    var value = element.attributes['bgcolor']?.trim() ?? '';
+    if (value.isEmpty) return const {};
+    if (RegExp(r'^[0-9a-fA-F]{6}$').hasMatch(value)) value = '#$value';
+    return {'background-color': value};
+  }
+
+  static StylesMap _cssWidthFromAttribute(dom.Element element) {
+    final value = element.attributes['width']?.trim() ?? '';
+    if (RegExp(r'^\d+(\.\d+)?%$').hasMatch(value)) return {'width': value};
+    final pixels = double.tryParse(value.replaceAll('px', ''));
+    return pixels != null && pixels > 0 ? {'width': '${pixels}px'} : const {};
+  }
+
+  static StylesMap _cssTextAlignStart(dom.Element _) =>
+      {kCssTextAlign: kCssTextAlignStart};
+
+  static final BuildOp _tableCenterOp = BuildOp.v2(
+    debugLabel: 'table align=center',
+    onRenderBlock: (tree, placeholder) => placeholder.wrapWith(
+      (context, child) => Center(heightFactor: 1.0, child: child),
+    ),
+    priority: Late.first,
+  );
 
   static StylesMap _cssTextAlignCenter(dom.Element _) =>
       {kCssTextAlign: kCssTextAlignCenter};

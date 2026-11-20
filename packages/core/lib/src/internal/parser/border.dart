@@ -43,6 +43,20 @@ CssBorder tryParseBorder(BuildTree tree) {
   return border;
 }
 
+CssLength? _tryParseBorderWidth(css.Expression expression) {
+  if (expression is css.LiteralTerm) {
+    switch (expression.valueAsString) {
+      case 'thin':
+        return const CssLength(1);
+      case 'medium':
+        return const CssLength(3);
+      case 'thick':
+        return const CssLength(5);
+    }
+  }
+  return tryParseCssLength(expression);
+}
+
 CssBorder _tryParseBorderComponent(CssBorder border, css.Declaration style) {
   final expressions = style.values;
   if (expressions.isEmpty) {
@@ -70,7 +84,7 @@ CssBorder _tryParseBorderComponent(CssBorder border, css.Declaration style) {
         final s = tryParseTextDecorationStyle(expr);
         return s != null ? CssBorderSide(style: s) : null;
       case kCssBorderWidth:
-        final w = tryParseCssLength(expr);
+        final w = _tryParseBorderWidth(expr);
         return w != null ? CssBorderSide(width: w) : null;
       case kCssBorderColor:
         final c = tryParseColor(expr);
@@ -112,7 +126,7 @@ CssBorder _tryParseBorderSide(CssBorder border, css.Declaration style) {
       continue;
     }
 
-    final parsedWidth = tryParseCssLength(expression);
+    final parsedWidth = _tryParseBorderWidth(expression);
     if (parsedWidth != null) {
       width = parsedWidth;
       continue;

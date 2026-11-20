@@ -72,7 +72,8 @@ class CssSizing extends SingleChildRenderObjectWidget {
     final hint = context.dependOnInheritedWidgetOfExactType<CssSizingHint>();
     return _RenderCssSizing(
       maxHeight: maxHeight ?? hint?.maxHeight.cssSizingValue,
-      maxWidth: maxWidth ?? hint?.maxWidth.cssSizingValue,
+      maxWidth: maxWidth,
+      hintMaxWidth: hint?.maxWidth.cssSizingValue,
       minHeight: minHeight ?? hint?.minHeight.cssSizingValue,
       minWidth: minWidth ?? hint?.minWidth.cssSizingValue,
       preferredAxis: preferredAxis,
@@ -122,7 +123,8 @@ class CssSizing extends SingleChildRenderObjectWidget {
     (renderObject as _RenderCssSizing)
       ..setConstraints(
         maxHeight: maxHeight ?? hint?.maxHeight.cssSizingValue,
-        maxWidth: maxWidth ?? hint?.maxWidth.cssSizingValue,
+        maxWidth: maxWidth,
+        hintMaxWidth: hint?.maxWidth.cssSizingValue,
         minHeight: minHeight,
         minWidth: minWidth,
       )
@@ -162,6 +164,7 @@ class _RenderCssSizing extends RenderProxyBox {
     RenderBox? child,
     CssSizingValue? maxHeight,
     CssSizingValue? maxWidth,
+    CssSizingValue? hintMaxWidth,
     CssSizingValue? minHeight,
     CssSizingValue? minWidth,
     Axis? preferredAxis,
@@ -169,6 +172,7 @@ class _RenderCssSizing extends RenderProxyBox {
     CssSizingValue? preferredWidth,
   })  : _maxHeight = maxHeight,
         _maxWidth = maxWidth,
+        _hintMaxWidth = hintMaxWidth,
         _minHeight = minHeight,
         _minWidth = minWidth,
         _preferredAxis = preferredAxis,
@@ -178,22 +182,26 @@ class _RenderCssSizing extends RenderProxyBox {
 
   CssSizingValue? _maxHeight;
   CssSizingValue? _maxWidth;
+  CssSizingValue? _hintMaxWidth;
   CssSizingValue? _minHeight;
   CssSizingValue? _minWidth;
   void setConstraints({
     CssSizingValue? maxHeight,
     CssSizingValue? maxWidth,
+    CssSizingValue? hintMaxWidth,
     CssSizingValue? minHeight,
     CssSizingValue? minWidth,
   }) {
     if (maxHeight == _maxHeight &&
         maxWidth == _maxWidth &&
+        hintMaxWidth == _hintMaxWidth &&
         minHeight == _minHeight &&
         minWidth == _minWidth) {
       return;
     }
     _maxHeight = maxHeight;
     _maxWidth = maxWidth;
+    _hintMaxWidth = hintMaxWidth;
     _minHeight = minHeight;
     _minWidth = minWidth;
     markNeedsLayout();
@@ -260,7 +268,9 @@ class _RenderCssSizing extends RenderProxyBox {
 
   BoxConstraints _applyContraints(BoxConstraints c) {
     final maxHeight = _maxHeight?.clamp(0.0, c.maxHeight) ?? c.maxHeight;
-    final maxWidth = _maxWidth?.clamp(0.0, c.maxWidth) ?? c.maxWidth;
+    final effectiveMaxWidth =
+        _maxWidth ?? (c.maxWidth.isFinite ? _hintMaxWidth : null);
+    final maxWidth = effectiveMaxWidth?.clamp(0.0, c.maxWidth) ?? c.maxWidth;
 
     final calculatedMinHeight = min(
       maxHeight,

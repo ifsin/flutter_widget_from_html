@@ -218,9 +218,15 @@ extension on BuildTree {
         case kCssMaxWidth:
           maxWidth = tryParseCssLength(value) ?? maxWidth;
         case kCssMinHeight:
-          minHeight = tryParseCssLength(value) ?? minHeight;
+          final parsedMinHeight = tryParseCssLength(value);
+          if (parsedMinHeight?.unit != CssLengthUnit.auto) {
+            minHeight = parsedMinHeight ?? minHeight;
+          }
         case kCssMinWidth:
-          minWidth = tryParseCssLength(value) ?? minWidth;
+          final parsedMinWidth = tryParseCssLength(value);
+          if (parsedMinWidth?.unit != CssLengthUnit.auto) {
+            minWidth = parsedMinWidth ?? minWidth;
+          }
         case kCssWidth:
           final parsedWidth = tryParseCssLength(value);
           if (parsedWidth != null) {

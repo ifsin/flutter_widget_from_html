@@ -54,6 +54,7 @@ class StyleBackground {
               return wf.buildDecoration(
                 tree,
                 child,
+                borderRadius: tryParseBorder(tree).getBorderRadius(resolved),
                 color: resolvedColor,
                 image: image,
               );

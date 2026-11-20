@@ -83,6 +83,9 @@ class TagTable {
         ? tryParseCssLength(borderSpacingExpression)
         : null;
 
+    final explicitWidth = tableTree.getStyle('width') != null ||
+        tableTree.getStyle('min-width') != null;
+
     final layoutBuilder = HtmlLayoutBuilder(
       builder: (context, bc) {
         final resolved = tableTree.inheritanceResolvers.resolve(context);
@@ -102,9 +105,18 @@ class TagTable {
         );
 
         // provide hints to size the columns properly
+        if (!explicitWidth) {
+          built = Align(
+            alignment: AlignmentDirectional.topStart,
+            widthFactor: 1.0,
+            heightFactor: 1.0,
+            child: built,
+          );
+        }
+
         built = CssSizingHint(
           maxWidth: bc.maxWidth,
-          minWidth: bc.minWidth,
+          minWidth: explicitWidth ? bc.minWidth : 0.0,
           child: built,
         );
 

@@ -343,7 +343,7 @@ class _TableRenderLayouter {
     // calculate the required width if specified (null by default)
     double? requiredWidth;
     final minWidth = tro._minWidth ?? constraints.minWidth;
-    if (minWidth.isFinite && minWidth > 0) {
+    if (constraints.maxWidth.isFinite && minWidth.isFinite && minWidth > 0) {
       requiredWidth = minWidth - gapsAndPaddings;
     }
 
@@ -361,14 +361,6 @@ class _TableRenderLayouter {
     final cells = step1.cells;
     final naiveColumnWidths = List.filled(step1.columnCount, .0);
 
-    final requiredWidth = step1.requiredWidth;
-    if (requiredWidth != null && step1.columnCount > 0) {
-      final cellMinWidth = requiredWidth / step1.columnCount;
-      for (var i = 0; i < cells.length; i++) {
-        final data = cells[i];
-        naiveColumnWidths.setMaxColumnWidths(tro, data, cellMinWidth);
-      }
-    }
 
     return _TableDataStep2(
       step1,
@@ -397,7 +389,7 @@ class _TableRenderLayouter {
         (availableWidth == null || columnWidths.sum <= availableWidth)) {
       return _TableDataStep3(
         step2,
-        columnWidths: columnWidths,
+        columnWidths: _growToRequired(step1, columnWidths),
       );
     }
 
@@ -412,7 +404,7 @@ class _TableRenderLayouter {
         if (cellSizes[i] == null) {
           // side effect
           // layout cells for the initial width
-          final layoutSize = layouter(child, constraints);
+          final layoutSize = layouter(child, const BoxConstraints());
           cellSizes[i] = layoutSize;
           maxColumnWidths.setMaxColumnWidths(tro, data, layoutSize.width);
           logger.fine('[3] Got child#$i $layoutSize@$constraints');
@@ -458,8 +450,22 @@ class _TableRenderLayouter {
 
     return _TableDataStep3(
       step2,
-      columnWidths: columnWidths,
+      columnWidths: _growToRequired(step1, columnWidths),
     );
+  }
+
+  List<double> _growToRequired(_TableDataStep1 step1, List<double> widths) {
+    final required = step1.requiredWidth;
+    if (required == null || widths.isEmpty) return widths;
+    final sum = widths.fold<double>(0, (a, b) => a + (b.isNaN ? 0 : b));
+    if (sum >= required) return widths;
+    if (sum <= 0) return List.filled(widths.length, required / widths.length);
+    final extra = required - sum;
+    final widest = widths.fold<double>(0.0, (a, b) => b.isNaN || b < a ? a : b);
+    final growing = widths.where((w) => !w.isNaN && w >= widest - 1.0).length;
+    return widths
+        .map((w) => !w.isNaN && w >= widest - 1.0 ? w + extra / growing : (w.isNaN ? 0.0 : w))
+        .toList(growable: false);
   }
 
   double? step3GetMinIntrinsicWidthIfNeeded(
@@ -868,6 +874,33 @@ class _TableRenderObject extends RenderBox
     }
 
     return result;
+  }
+
+  @override
+  double computeMaxIntrinsicWidth(double height) =>
+      computeDryLayout(const BoxConstraints()).width;
+
+  @override
+  double computeMinIntrinsicWidth(double height) {
+    final layouter = _TableRenderLayouter.dry(this, const BoxConstraints());
+    final first = firstChild;
+    if (first == null) return 0.0;
+    final step1 = layouter.step1Prepare(first);
+    final minColumns = List<double>.filled(step1.columnCount, 0.0);
+    for (var i = 0; i < step1.children.length; i++) {
+      final data = step1.cells[i];
+      final cellMin = step1.children[i].getMinIntrinsicWidth(double.infinity);
+      if (!cellMin.isFinite) continue;
+      final share = cellMin / data.columnSpan;
+      for (var c = 0; c < data.columnSpan; c++) {
+        final column = data.columnStart + c;
+        if (share > minColumns[column]) minColumns[column] = share;
+      }
+    }
+    return paddingLeft +
+        minColumns.fold<double>(0.0, (a, b) => a + b) +
+        (step1.columnCount + 1) * columnGap +
+        paddingRight;
   }
 
   @override
